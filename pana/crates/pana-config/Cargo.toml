@@ -1,0 +1,17 @@
+[package]
+name = "pana-config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Network specifications, genesis block construction, and node configuration for PANA."
+
+[dependencies]
+pana-crypto.workspace = true
+pana-primitives.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

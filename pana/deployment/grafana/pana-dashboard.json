@@ -1,0 +1,36 @@
+{
+  "title": "PANA Layer-1 Node Monitoring",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Block Height",
+      "targets": [{ "expr": "pana_block_height" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Connected P2P Peers",
+      "targets": [{ "expr": "pana_peer_count" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Mempool Transactions",
+      "targets": [{ "expr": "pana_mempool_txs" }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Double-Spend & Invalid Block Rejections",
+      "targets": [
+        { "expr": "pana_double_spend_attempts_total" },
+        { "expr": "pana_blocks_rejected_total" },
+        { "expr": "pana_reorgs_total" }
+      ]
+    }
+  ]
+}
+

@@ -1,0 +1,17 @@
+[package]
+name = "pana-transaction"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Transaction signing, BIP-143-style sighash calculation, and contextual UTXO validation for PANA."
+
+[dependencies]
+pana-crypto.workspace = true
+pana-primitives.workspace = true
+pana-utxo.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+pana-config.workspace = true
+

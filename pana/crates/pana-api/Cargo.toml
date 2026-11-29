@@ -1,0 +1,23 @@
+[package]
+name = "pana-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Read-only REST API, Explorer backend, health/metrics endpoints, and tx broadcast gateway for PANA."
+
+[dependencies]
+axum.workspace = true
+hex.workspace = true
+pana-blockchain.workspace = true
+pana-consensus.workspace = true
+pana-crypto.workspace = true
+pana-mining.workspace = true
+pana-network.workspace = true
+pana-primitives.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+

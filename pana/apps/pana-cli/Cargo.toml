@@ -1,0 +1,17 @@
+[package]
+name = "pana-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Command-line wallet and node interaction client for PANA."
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+pana-primitives.workspace = true
+pana-wallet.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+

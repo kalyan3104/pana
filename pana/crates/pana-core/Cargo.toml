@@ -1,0 +1,26 @@
+[package]
+name = "pana-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Unified facade crate re-exporting all core PANA blockchain modules."
+
+[dependencies]
+pana-api.workspace = true
+pana-blockchain.workspace = true
+pana-config.workspace = true
+pana-consensus.workspace = true
+pana-crypto.workspace = true
+pana-mempool.workspace = true
+pana-mining.workspace = true
+pana-network.workspace = true
+pana-observability.workspace = true
+pana-p2p.workspace = true
+pana-primitives.workspace = true
+pana-rpc.workspace = true
+pana-storage.workspace = true
+pana-transaction.workspace = true
+pana-utxo.workspace = true
+pana-wallet.workspace = true
+

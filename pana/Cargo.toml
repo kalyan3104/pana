@@ -1,0 +1,92 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/pana-primitives",
+    "crates/pana-crypto",
+    "crates/pana-config",
+    "crates/pana-utxo",
+    "crates/pana-transaction",
+    "crates/pana-consensus",
+    "crates/pana-storage",
+    "crates/pana-observability",
+    "crates/pana-mempool",
+    "crates/pana-blockchain",
+    "crates/pana-mining",
+    "crates/pana-p2p",
+    "crates/pana-network",
+    "crates/pana-rpc",
+    "crates/pana-api",
+    "crates/pana-wallet",
+    "crates/pana-core",
+    "crates/pana-node",
+    "apps/pana-cli",
+    "tests",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["PANA Contributors"]
+repository = "https://github.com/pana-network/pana"
+rust-version = "1.80"
+
+[workspace.dependencies]
+# Internal crates
+pana-primitives = { path = "crates/pana-primitives" }
+pana-crypto = { path = "crates/pana-crypto" }
+pana-config = { path = "crates/pana-config" }
+pana-transaction = { path = "crates/pana-transaction" }
+pana-utxo = { path = "crates/pana-utxo" }
+pana-consensus = { path = "crates/pana-consensus" }
+pana-storage = { path = "crates/pana-storage" }
+pana-mempool = { path = "crates/pana-mempool" }
+pana-blockchain = { path = "crates/pana-blockchain" }
+pana-mining = { path = "crates/pana-mining" }
+pana-observability = { path = "crates/pana-observability" }
+pana-p2p = { path = "crates/pana-p2p" }
+pana-network = { path = "crates/pana-network" }
+pana-rpc = { path = "crates/pana-rpc" }
+pana-api = { path = "crates/pana-api" }
+pana-wallet = { path = "crates/pana-wallet" }
+pana-core = { path = "crates/pana-core" }
+
+# Cryptography
+sha2 = "0.10"
+ripemd = "0.1"
+hmac = "0.12"
+pbkdf2 = { version = "0.12", features = ["hmac"] }
+aes-gcm = "0.10"
+secp256k1 = { version = "0.29", features = ["rand-std", "recovery", "global-context"] }
+bip39 = { version = "2.1", features = ["rand"] }
+bech32 = "0.11"
+rand = "0.8"
+zeroize = { version = "1.8", features = ["derive"] }
+hex = "0.4"
+
+# Serialization & Error handling
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+thiserror = "2.0"
+anyhow = "1.0"
+
+# Storage
+redb = "2.4"
+
+# Async & Networking & Web
+tokio = { version = "1.43", features = ["full"] }
+axum = "0.8"
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+parking_lot = "0.12"
+
+# Observability & CLI
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+clap = { version = "4.5", features = ["derive"] }
+prometheus = "0.13"
+
+# Testing
+proptest = "1.6"
+tempfile = "3.15"

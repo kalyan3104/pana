@@ -1,0 +1,18 @@
+[package]
+name = "pana-primitives"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Core blockchain primitives, canonical binary encoding, U256 target arithmetic, and monetary units for PANA."
+
+[dependencies]
+hex.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+

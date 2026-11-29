@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "pana-nodes"
+    static_configs:
+      - targets:
+          - "node1:29380"
+          - "node2:29380"
+          - "node3:29380"
+

@@ -1,0 +1,22 @@
+[package]
+name = "pana-wallet"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Encrypted local HD wallet, offline transaction signing, UTXO coin selection, and read-only node client for PANA."
+
+[dependencies]
+hex.workspace = true
+pana-crypto.workspace = true
+pana-primitives.workspace = true
+pana-transaction.workspace = true
+pana-utxo.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

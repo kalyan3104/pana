@@ -1,0 +1,20 @@
+[Unit]
+Description=PANA Layer-1 Full Node Daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pana
+Group=pana
+Type=simple
+ExecStart=/usr/local/bin/panad run --config /etc/pana/node.toml
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
+

@@ -1,0 +1,15 @@
+[package]
+name = "pana-observability"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Prometheus metrics, structured logging, and security event ring-buffer for PANA nodes."
+
+[dependencies]
+parking_lot.workspace = true
+prometheus.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

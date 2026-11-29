@@ -1,0 +1,22 @@
+[package]
+name = "pana-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "ACID-transactional persistent blockchain storage backed by redb for PANA."
+
+[dependencies]
+pana-config.workspace = true
+pana-consensus.workspace = true
+pana-primitives.workspace = true
+pana-utxo.workspace = true
+redb.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+pana-crypto.workspace = true
+tempfile.workspace = true
+

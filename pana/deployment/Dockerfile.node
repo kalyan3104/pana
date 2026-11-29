@@ -1,0 +1,17 @@
+FROM rust:1.85-bookworm AS builder
+WORKDIR /usr/src/pana
+COPY Cargo.toml ./
+COPY crates ./crates
+COPY apps/pana-cli ./apps/pana-cli
+COPY tests ./tests
+RUN cargo build --release -p pana-node -p pana-cli
+
+FROM debian:bookworm-slim
+RUN useradd -m -u 10001 pana && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /usr/src/pana/target/release/panad /usr/local/bin/panad
+COPY --from=builder /usr/src/pana/target/release/pana-cli /usr/local/bin/pana-cli
+USER pana
+VOLUME ["/data"]
+EXPOSE 9333 9332 9380 19333 19332 19380 29333 29332 29380
+ENTRYPOINT ["panad"]
+

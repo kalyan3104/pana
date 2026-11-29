@@ -1,0 +1,13 @@
+[package]
+name = "pana-utxo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "UTXO set representation, atomic delta/undo tracking, and deterministic coin selection for PANA."
+
+[dependencies]
+pana-primitives.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+

@@ -1,0 +1,27 @@
+[package]
+name = "pana-blockchain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Full node blockchain state manager with fork selection, atomic chain reorganizations, orphan pool, and mempool coordination for PANA."
+
+[dependencies]
+pana-config.workspace = true
+pana-consensus.workspace = true
+pana-mempool.workspace = true
+pana-observability.workspace = true
+pana-primitives.workspace = true
+pana-storage.workspace = true
+pana-utxo.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+pana-crypto.workspace = true
+pana-transaction.workspace = true
+tempfile.workspace = true
+

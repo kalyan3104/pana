@@ -1,0 +1,16 @@
+[package]
+name = "pana-mempool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Transaction mempool with fee-rate prioritization, double-spend conflict detection, and capacity eviction for PANA."
+
+[dependencies]
+pana-config.workspace = true
+pana-primitives.workspace = true
+pana-transaction.workspace = true
+pana-utxo.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+

@@ -1,0 +1,23 @@
+[package]
+name = "pana-rpc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Bitcoin-inspired JSON-RPC 2.0 server for PANA full nodes and external miners."
+
+[dependencies]
+axum.workspace = true
+hex.workspace = true
+pana-blockchain.workspace = true
+pana-consensus.workspace = true
+pana-crypto.workspace = true
+pana-mining.workspace = true
+pana-network.workspace = true
+pana-primitives.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+

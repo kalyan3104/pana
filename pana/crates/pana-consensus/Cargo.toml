@@ -1,0 +1,18 @@
+[package]
+name = "pana-consensus"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Deterministic Proof-of-Work consensus, difficulty retargeting, halving schedule, and block validation for PANA."
+
+[dependencies]
+pana-config.workspace = true
+pana-primitives.workspace = true
+pana-transaction.workspace = true
+pana-utxo.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+pana-crypto.workspace = true
+
