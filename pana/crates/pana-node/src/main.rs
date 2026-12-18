@@ -84,6 +84,21 @@ fn parse_network(s: &str) -> NetworkId {
     }
 }
 
+async fn shutdown_signal() -> Result<()> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        let mut term = signal(SignalKind::terminate())?;
+        tokio::select! {
+            result = tokio::signal::ctrl_c() => result?,
+            _ = term.recv() => {}
+        }
+    }
+    #[cfg(not(unix))]
+    tokio::signal::ctrl_c().await?;
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -98,7 +113,7 @@ async fn main() -> Result<()> {
         }
         Commands::VerifyDb { network, data_dir } => {
             let params = ChainParams::for_network(&parse_network(&network));
-            let store = ChainStore::open(&data_dir, &params)?;
+            let store = ChainStore::open_existing(&data_dir, &params)?;
             let report = store.verify_integrity(&params)?;
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
@@ -108,7 +123,7 @@ async fn main() -> Result<()> {
             output,
         } => {
             let params = ChainParams::for_network(&parse_network(&network));
-            let store = ChainStore::open(&data_dir, &params)?;
+            let store = ChainStore::open_existing(&data_dir, &params)?;
             store.backup_to(&output)?;
             println!("Backed up chain database to {}", output.display());
         }
@@ -118,7 +133,7 @@ async fn main() -> Result<()> {
             keep_blocks,
         } => {
             let params = ChainParams::for_network(&parse_network(&network));
-            let store = ChainStore::open(&data_dir, &params)?;
+            let store = ChainStore::open_existing(&data_dir, &params)?;
             let pruned = store.prune_blocks_below(keep_blocks)?;
             println!("Pruned {pruned} historical block payloads");
         }
@@ -165,7 +180,7 @@ async fn main() -> Result<()> {
                 "panad ready (p2p={}, rpc={}, api={}). Press Ctrl+C to shut down.",
                 node.p2p_addr, node.rpc_addr, node.api_addr
             );
-            tokio::signal::ctrl_c().await?;
+            shutdown_signal().await?;
             info!("Shutdown signal received");
             node.shutdown().await;
         }
@@ -173,4 +188,3 @@ async fn main() -> Result<()> {
 
     Ok(())
 }
-

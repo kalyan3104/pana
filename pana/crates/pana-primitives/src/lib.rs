@@ -15,4 +15,3 @@ pub use hash::{double_sha256, sha256, Hash256, U256};
 pub use merkle::compute_merkle_root;
 pub use network::NetworkId;
 pub use tx::{OutPoint, Transaction, TxInput, TxOutput};
-

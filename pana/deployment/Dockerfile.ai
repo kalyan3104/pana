@@ -3,6 +3,8 @@ WORKDIR /app
 COPY apps/pana-ai-service/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY apps/pana-ai-service/ ./
+RUN useradd --uid 10001 --no-create-home pana
+USER pana
 EXPOSE 8000
 CMD ["uvicorn", "pana_ai.app:app", "--host", "0.0.0.0", "--port", "8000"]
 

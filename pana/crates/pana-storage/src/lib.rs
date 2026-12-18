@@ -185,6 +185,29 @@ impl ChainStore {
         Ok(store)
     }
 
+    /// Maintenance commands must never initialize a new chain on a wrong path.
+    pub fn open_existing(dir: &Path, params: &ChainParams) -> Result<Self, StorageError> {
+        let db_path = dir.join("chain.redb");
+        let db = Database::open(&db_path)?;
+        let expected = params.genesis_block.block_hash();
+        {
+            let read = db.begin_read()?;
+            let state = read.open_table(CHAIN_STATE_TABLE)?;
+            let genesis = state
+                .get("genesis_hash")?
+                .ok_or_else(|| StorageError::IntegrityFailed("missing genesis hash".into()))?;
+            if genesis.value() != expected.0.as_slice() {
+                return Err(StorageError::IntegrityFailed(
+                    "wrong network or damaged genesis hash".into(),
+                ));
+            }
+        }
+        Ok(Self {
+            db: Arc::new(db),
+            db_path,
+        })
+    }
+
     fn ensure_tables_and_genesis(&self, params: &ChainParams) -> Result<(), StorageError> {
         let genesis_hash = params.genesis_block.block_hash();
 
@@ -790,12 +813,15 @@ impl ChainStore {
                 std::fs::create_dir_all(parent)?;
             }
         }
-        if backup_file.exists() {
-            std::fs::remove_file(backup_file)?;
-        }
+        // Publish only a complete snapshot. Never replace the source or a prior backup.
+        let parent = backup_file
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let staging = tempfile::NamedTempFile::new_in(parent)?;
 
         let r = self.db.begin_read()?;
-        let dst_db = Database::create(backup_file)?;
+        let dst_db = Database::create(staging.path())?;
         let w = dst_db.begin_write()?;
 
         {
@@ -888,6 +914,13 @@ impl ChainStore {
         }
 
         w.commit()?;
+        drop(dst_db);
+        staging.as_file().sync_all()?;
+        staging
+            .persist_noclobber(backup_file)
+            .map_err(|e| e.error)?;
+        #[cfg(unix)]
+        std::fs::File::open(parent)?.sync_all()?;
         Ok(())
     }
 }

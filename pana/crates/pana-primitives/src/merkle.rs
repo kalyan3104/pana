@@ -36,4 +36,3 @@ pub fn compute_merkle_root(txids: &[Hash256]) -> Result<(Hash256, bool), Primiti
 
     Ok((level[0], mutated))
 }
-

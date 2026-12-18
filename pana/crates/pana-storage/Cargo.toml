@@ -7,6 +7,7 @@ authors.workspace = true
 description = "ACID-transactional persistent blockchain storage backed by redb for PANA."
 
 [dependencies]
+tempfile.workspace = true
 pana-config.workspace = true
 pana-consensus.workspace = true
 pana-primitives.workspace = true
@@ -18,5 +19,3 @@ thiserror.workspace = true
 
 [dev-dependencies]
 pana-crypto.workspace = true
-tempfile.workspace = true
-

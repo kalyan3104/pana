@@ -129,4 +129,3 @@ impl CanonicalCodec for Block {
         })
     }
 }
-

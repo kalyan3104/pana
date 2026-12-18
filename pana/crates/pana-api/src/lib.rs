@@ -67,7 +67,17 @@ pub fn router(state: ApiState) -> Router {
         .route("/api/v1/security/events", get(get_security_events))
         .route("/api/v1/tx/broadcast", post(broadcast_tx))
         .route("/api/v1/mining/mine", post(mine_blocks))
-        .layer(CorsLayer::permissive())
+        .layer(
+            CorsLayer::new()
+                .allow_origin([
+                    "http://localhost:5173".parse().unwrap(),
+                    "http://127.0.0.1:5173".parse().unwrap(),
+                    "http://localhost:5174".parse().unwrap(),
+                    "http://127.0.0.1:5174".parse().unwrap(),
+                ])
+                .allow_methods([axum::http::Method::GET, axum::http::Method::POST])
+                .allow_headers([axum::http::header::CONTENT_TYPE]),
+        )
         .with_state(state)
 }
 
@@ -397,10 +407,10 @@ async fn mine_blocks(
     State(state): State<ApiState>,
     Json(req): Json<MineRequest>,
 ) -> ApiResult<serde_json::Value> {
-    if matches!(state.chain.params().network, NetworkId::Mainnet) {
+    if !matches!(state.chain.params().network, NetworkId::Regtest) {
         return Err(api_err(
             StatusCode::FORBIDDEN,
-            "HTTP-triggered mining is disabled on Mainnet",
+            "HTTP-triggered mining is available only on regtest",
         ));
     }
     let count = req.count.unwrap_or(1).min(25);

@@ -17,11 +17,11 @@ class ReadOnlyNodeClient:
     async def _get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         url = f"{self.base_url}{path}"
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
+            async with httpx.AsyncClient(timeout=self.timeout, trust_env=False) as client:
                 resp = await client.get(url, params=params)
                 resp.raise_for_status()
                 return resp.json()
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, ValueError) as exc:
             raise NodeOfflineError(f"Failed querying PANA node at {url}: {exc}") from exc
 
     async def health(self) -> dict[str, Any]:
@@ -50,4 +50,3 @@ class ReadOnlyNodeClient:
 
     async def get_security_events(self, limit: int = 100) -> dict[str, Any]:
         return await self._get("/api/v1/security/events", params={"limit": limit})
-

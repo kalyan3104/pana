@@ -117,3 +117,14 @@ def test_dev_assistant_and_ops_offline_handling(tmp_path):
     assert ops.status_code == 200
     assert ops.json()["reachable_count"] == 0
     assert ops.json()["can_alter_consensus_or_deploy"] is False
+
+def test_unconfigured_nodes_are_rejected(tmp_path):
+    client = TestClient(create_app(database_url=f"sqlite:///{tmp_path}/ops.db"))
+    unknown = "https://unconfigured.invalid"
+    for endpoint, payload in [
+        ("ops/assess", {"node_urls": [unknown]}),
+        ("security/analyze", {"node_api_url": unknown}),
+        ("wallet/ask", {"node_api_url": unknown, "question": "balance?"}),
+    ]:
+        assert client.post("/api/ai/" + endpoint, json=payload).status_code == 403
+    assert client.post("/api/ai/ops/assess", json={"node_urls": [unknown]*17}).status_code == 422

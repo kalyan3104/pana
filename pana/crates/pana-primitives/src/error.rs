@@ -30,4 +30,3 @@ pub enum PrimitiveError {
     #[error("empty merkle tree input")]
     EmptyMerkleTree,
 }
-

@@ -281,4 +281,3 @@ pub fn validate_transaction_contextual(
 
     Ok(total_in - total_out)
 }
-

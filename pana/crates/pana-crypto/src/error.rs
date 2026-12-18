@@ -33,4 +33,3 @@ pub enum CryptoError {
     #[error("decryption failed (wrong passphrase or corrupted ciphertext)")]
     DecryptionFailed,
 }
-

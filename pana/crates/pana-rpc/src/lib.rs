@@ -299,10 +299,10 @@ async fn dispatch(
             serde_json::to_value(outcome).map_err(|e| (-32603, e.to_string()))
         }
         "generateblock" => {
-            if matches!(state.chain.params().network, NetworkId::Mainnet) {
+            if !matches!(state.chain.params().network, NetworkId::Regtest) {
                 return Err((
                     -32601,
-                    "generateblock is disabled on Mainnet; use an external miner or node miner"
+                    "generateblock is available only on regtest; use an external miner or node miner"
                         .into(),
                 ));
             }

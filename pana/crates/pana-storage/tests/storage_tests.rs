@@ -131,3 +131,30 @@ fn storage_persistence_reorg_undo_pruning_and_integrity() {
     let report = reopened.verify_integrity(&params).unwrap();
     assert_eq!(report.total_utxo_supply, 100 * BASE_UNITS_PER_PANA);
 }
+
+#[test]
+fn maintenance_requires_existing_database_and_preserves_backups() {
+    let dir = tempfile::tempdir().unwrap();
+    let params = ChainParams::regtest();
+    assert!(ChainStore::open_existing(dir.path(), &params).is_err());
+    let source = dir.path().join("chain.redb");
+    assert!(!source.exists());
+    let store = ChainStore::open(dir.path(), &params).unwrap();
+    let backup_dir = dir.path().join("copy");
+    let backup = backup_dir.join("chain.redb");
+    store.backup_to(&backup).unwrap();
+    assert!(store.backup_to(&source).is_err());
+    assert!(store.backup_to(&backup).is_err());
+    assert!(ChainStore::open_existing(
+        &backup_dir,
+        &ChainParams::for_network(&pana_primitives::NetworkId::Testnet)
+    )
+    .is_err());
+    let restored = ChainStore::open_existing(&backup_dir, &params).unwrap();
+    assert_eq!(
+        restored.verify_integrity(&params).unwrap().tip_hash,
+        store.tip().unwrap().0
+    );
+    drop(store);
+    ChainStore::open_existing(dir.path(), &params).unwrap();
+}

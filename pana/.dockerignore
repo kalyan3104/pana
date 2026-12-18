@@ -1,0 +1,12 @@
+**/target
+**/node_modules
+**/dist
+**/.env*
+**/*.db
+**/*.redb
+**/*.wallet.json
+**/.pana-data
+**/.venv
+**/__pycache__
+**/.git
+**/*.tsbuildinfo

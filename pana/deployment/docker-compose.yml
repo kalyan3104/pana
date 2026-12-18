@@ -16,9 +16,9 @@ services:
       - --api-bind
       - 0.0.0.0:29380
     ports:
-      - "29333:29333"
-      - "29332:29332"
-      - "29380:29380"
+      - "127.0.0.1:29333:29333"
+      - "127.0.0.1:29332:29332"
+      - "127.0.0.1:29380:29380"
     volumes:
       - node1_data:/data
     healthcheck:
@@ -48,7 +48,7 @@ services:
       - --seed-peer
       - node1:29333
     ports:
-      - "29480:29380"
+      - "127.0.0.1:29480:29380"
     volumes:
       - node2_data:/data
 
@@ -76,7 +76,7 @@ services:
       - --seed-peer
       - node2:29333
     ports:
-      - "29580:29380"
+      - "127.0.0.1:29580:29380"
     volumes:
       - node3_data:/data
 
@@ -85,11 +85,13 @@ services:
       context: ..
       dockerfile: deployment/Dockerfile.ai
     environment:
+      PANA_AI_NODE_ALIASES: '{"http://127.0.0.1:29380":"http://node1:29380","http://127.0.0.1:29480":"http://node2:29380","http://127.0.0.1:29580":"http://node3:29380"}'
+      PANA_AI_ALLOWED_NODE_URLS: '["http://node2:29380","http://node3:29380"]'
       PANA_AI_NODE_API_URL: "http://node1:29380"
       PANA_AI_DATABASE_URL: "sqlite:////tmp/pana_ai.db"
       PANA_AI_LLM_PROVIDER: "deterministic"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       - node1
 
@@ -98,7 +100,7 @@ services:
       context: ..
       dockerfile: deployment/Dockerfile.explorer
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     depends_on:
       - node1
 
@@ -107,12 +109,12 @@ services:
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
 
   grafana:
     image: grafana/grafana:11.3.0
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
 
@@ -120,4 +122,3 @@ volumes:
   node1_data:
   node2_data:
   node3_data:
-

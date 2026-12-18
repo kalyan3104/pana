@@ -41,4 +41,3 @@ fn node_config_toml_roundtrip() {
     assert_eq!(loaded.network, NetworkId::Testnet);
     assert_eq!(loaded.p2p_bind, cfg.p2p_bind);
 }
-

@@ -374,4 +374,3 @@ fn finalize_selection(
         available: total_input_value,
     })
 }
-

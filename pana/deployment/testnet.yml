@@ -1,0 +1,40 @@
+name: pana-testnet
+x-node: &node
+  image: pana-node:${PANA_TAG:-local}
+  build:
+    context: ..
+    dockerfile: deployment/Dockerfile.node
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 45s
+  pids_limit: 256
+  mem_limit: 1g
+  cpus: 2
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:19380/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 15s
+  networks: [private]
+services:
+  primary:
+    <<: *node
+    command: [--json-logs, run, --network, testnet, --data-dir, /data, --p2p-bind, "0.0.0.0:19333"]
+    volumes: ["primary:/data"]
+  replica:
+    <<: *node
+    depends_on:
+      primary: {condition: service_healthy}
+    command: [--json-logs, run, --network, testnet, --data-dir, /data, --p2p-bind, "0.0.0.0:19333", --seed-peer, "primary:19333"]
+    volumes: ["replica:/data"]
+networks:
+  private: {internal: true}
+volumes:
+  primary: {}
+  replica: {}

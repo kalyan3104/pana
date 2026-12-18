@@ -338,4 +338,3 @@ pub fn validate_block_against_utxo(
         undo,
     })
 }
-

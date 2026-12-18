@@ -48,7 +48,7 @@ class DevAssistRequest(BaseModel):
 
 
 class OpsAssessRequest(BaseModel):
-    node_urls: list[str] | None = None
+    node_urls: list[str] | None = Field(None, max_length=16)
 
 
 def create_app(
@@ -65,13 +65,22 @@ def create_app(
     )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=[f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 5174)],
         allow_methods=["*"],
         allow_headers=["*"],
     )
 
     store = AnalyticsStore(database_url or settings.database_url)
     base_node_url = default_node_url or settings.node_api_url
+    allowed = {url.rstrip("/") for url in [base_node_url, *settings.allowed_node_urls]}
+
+    def trusted_node(url: str | None) -> str:
+        target = (url or base_node_url).rstrip("/")
+        target = settings.node_aliases.get(target, target)
+        if target not in allowed:
+            raise HTTPException(status_code=403, detail="Node is not configured by the operator")
+        return target
+
     provider = build_provider(
         settings.llm_provider,
         settings.llm_base_url,
@@ -100,7 +109,7 @@ def create_app(
     # 8.1 PANA AI Security Monitor
     @app.post("/api/ai/security/analyze")
     async def security_analyze(req: SecurityAnalyzeRequest):
-        client = ReadOnlyNodeClient(req.node_api_url or base_node_url, settings.request_timeout_secs)
+        client = ReadOnlyNodeClient(trusted_node(req.node_api_url), settings.request_timeout_secs)
         node_reachable = True
         try:
             events = (
@@ -174,7 +183,7 @@ def create_app(
         if blocked:
             raise HTTPException(status_code=400, detail=reason)
 
-        client = ReadOnlyNodeClient(req.node_api_url or base_node_url, settings.request_timeout_secs)
+        client = ReadOnlyNodeClient(trusted_node(req.node_api_url), settings.request_timeout_secs)
         q_lower = req.question.lower()
         facts: dict[str, Any] = {}
         guidance: list[str] = []
@@ -252,7 +261,7 @@ def create_app(
     # 8.3 PANA AI Blockchain Analyst
     @app.post("/api/ai/analyst/report")
     async def analyst_report(req: AnalystReportRequest):
-        client = ReadOnlyNodeClient(req.node_api_url or base_node_url, settings.request_timeout_secs)
+        client = ReadOnlyNodeClient(trusted_node(req.node_api_url), settings.request_timeout_secs)
         try:
             summary_wrap = await client.chain_summary()
             blocks_wrap = await client.recent_blocks(20)
@@ -362,7 +371,7 @@ def create_app(
     # 8.5 PANA AI Network Operations Assistant
     @app.post("/api/ai/ops/assess")
     async def ops_assess(req: OpsAssessRequest):
-        urls = req.node_urls or [base_node_url]
+        urls = list(dict.fromkeys(trusted_node(url) for url in req.node_urls or [base_node_url]))
         node_reports = []
         heights = []
 
@@ -413,4 +422,3 @@ def create_app(
 
 
 app = create_app()
-

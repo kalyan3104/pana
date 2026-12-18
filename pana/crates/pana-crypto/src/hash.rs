@@ -17,4 +17,3 @@ pub fn tagged_hash(tag: &str, message: &[u8]) -> [u8; 32] {
     hasher.update(message);
     hasher.finalize().into()
 }
-

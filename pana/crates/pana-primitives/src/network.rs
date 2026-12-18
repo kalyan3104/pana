@@ -77,4 +77,3 @@ impl fmt::Display for NetworkId {
         }
     }
 }
-
