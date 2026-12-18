@@ -32,14 +32,24 @@ jobs:
       - run: cd apps/pana-explorer && npm ci && npm run build
       - run: cd apps/pana-wallet-ui && npm ci && npm run build
   containers:
+    env:
+      PANA_TAG: ${{ github.sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: docker compose -f deployment/docker-compose.yml config --quiet
       - run: docker compose -f deployment/testnet.yml build primary
-      - run: docker compose -f deployment/testnet.yml up --no-build --wait --wait-timeout 120
+      - run: bash scripts/package-testnet.sh
+      - run: bash bundle/deploy.sh
+      - run: docker compose -f deployment/testnet.yml restart
       - run: python3 scripts/check-cluster.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pana-testnet-linux-amd64
+          path: pana/bundle/
+          if-no-files-found: error
+          retention-days: 30
       - if: failure()
         run: docker compose -f deployment/testnet.yml logs --tail 100
       - if: always()

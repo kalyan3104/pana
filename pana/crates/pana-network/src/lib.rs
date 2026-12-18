@@ -198,20 +198,14 @@ impl NetworkManager {
 
         // Inbound listener task
         let mgr_accept = Arc::clone(self);
+        let slots = Arc::new(tokio::sync::Semaphore::new(self.config.max_inbound_peers));
         let accept_handle = tokio::spawn(async move {
             while !mgr_accept.shutdown.load(Ordering::Relaxed) {
                 match timeout(Duration::from_millis(250), listener.accept()).await {
                     Ok(Ok((stream, remote_addr))) => {
-                        let inbound_count = mgr_accept
-                            .peers
-                            .read()
-                            .values()
-                            .filter(|p| p.info.inbound)
-                            .count();
-                        if inbound_count >= mgr_accept.config.max_inbound_peers {
-                            debug!("Inbound peer limit reached; rejecting {}", remote_addr);
+                        let Ok(permit) = slots.clone().try_acquire_owned() else {
                             continue;
-                        }
+                        };
                         let now = Blockchain::now_unix();
                         if mgr_accept.scorer.write().is_banned(remote_addr.ip(), now) {
                             debug!("Banned peer {} rejected", remote_addr);
@@ -219,9 +213,12 @@ impl NetworkManager {
                         }
                         let mgr_conn = Arc::clone(&mgr_accept);
                         let conn_handle = tokio::spawn(async move {
+                            let _permit = permit;
                             mgr_conn.handle_connection(stream, remote_addr, true).await;
                         });
-                        mgr_accept.tasks.write().push(conn_handle);
+                        let mut tasks = mgr_accept.tasks.write();
+                        tasks.retain(|t| !t.is_finished());
+                        tasks.push(conn_handle);
                     }
                     Ok(Err(e)) => {
                         warn!("P2P accept error: {}", e);

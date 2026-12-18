@@ -1,12 +1,17 @@
-use anyhow::Result;
+use anyhow::{ensure, Result};
 use clap::{Parser, Subcommand};
 use pana_primitives::{Amount, NetworkId};
 use pana_wallet::{NodeApiClient, WalletStore};
+use std::io::IsTerminal;
 use std::path::PathBuf;
+use zeroize::Zeroizing;
 
 #[derive(Parser)]
 #[command(name = "pana-cli", version, about = "PANA Wallet and Node CLI")]
 struct Cli {
+    /// Path to the node's api.token for authenticated local requests.
+    #[arg(long, global = true)]
+    token_file: Option<PathBuf>,
     #[command(subcommand)]
     command: Commands,
 }
@@ -36,8 +41,6 @@ enum WalletAction {
         name: String,
         #[arg(long, default_value = "regtest")]
         network: String,
-        #[arg(long)]
-        passphrase: String,
         #[arg(long, default_value_t = 12)]
         words: usize,
     },
@@ -48,10 +51,6 @@ enum WalletAction {
         name: String,
         #[arg(long, default_value = "regtest")]
         network: String,
-        #[arg(long)]
-        mnemonic: String,
-        #[arg(long)]
-        passphrase: String,
     },
     Info {
         #[arg(long)]
@@ -61,15 +60,11 @@ enum WalletAction {
         #[arg(long)]
         file: PathBuf,
         #[arg(long)]
-        passphrase: String,
-        #[arg(long)]
         label: Option<String>,
     },
     ExportSeed {
         #[arg(long)]
         file: PathBuf,
-        #[arg(long)]
-        passphrase: String,
     },
     Balance {
         #[arg(long)]
@@ -80,8 +75,6 @@ enum WalletAction {
     Send {
         #[arg(long)]
         file: PathBuf,
-        #[arg(long)]
-        passphrase: String,
         #[arg(long)]
         to: String,
         #[arg(long)]
@@ -119,6 +112,45 @@ fn parse_network(s: &str) -> NetworkId {
     }
 }
 
+fn password(new: bool) -> Result<Zeroizing<String>> {
+    let value = Zeroizing::new(rpassword::prompt_password("Wallet passphrase: ")?);
+    if new {
+        ensure!(
+            value.trim().chars().count() >= 12,
+            "Use at least 12 characters"
+        );
+        let confirm = Zeroizing::new(rpassword::prompt_password("Repeat passphrase: ")?);
+        ensure!(value == confirm, "Passphrases differ");
+    }
+    Ok(value)
+}
+
+fn http(url: &str, file: Option<&std::path::Path>) -> Result<reqwest::Client> {
+    let mut headers = reqwest::header::HeaderMap::new();
+    if let Some(path) = file {
+        let parsed = reqwest::Url::parse(url)?;
+        ensure!(
+            matches!(parsed.host_str(), Some("127.0.0.1" | "[::1]")),
+            "Use a numeric loopback address for token access"
+        );
+        let raw = Zeroizing::new(std::fs::read_to_string(path)?);
+        let key = raw.trim();
+        ensure!(
+            key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()),
+            "Invalid token file"
+        );
+        let mut header = reqwest::header::HeaderValue::from_str(&format!("Bearer {key}"))?;
+        header.set_sensitive(true);
+        headers.insert(reqwest::header::AUTHORIZATION, header);
+    }
+    Ok(reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(30))
+        .default_headers(headers)
+        .build()?)
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -129,9 +161,13 @@ async fn main() -> Result<()> {
                 file,
                 name,
                 network,
-                passphrase,
                 words,
             } => {
+                ensure!(
+                    std::io::stdout().is_terminal(),
+                    "Use a private terminal for seed output"
+                );
+                let passphrase = password(true)?;
                 let (wallet, mnemonic) = WalletStore::create(
                     &file,
                     &name,
@@ -149,9 +185,9 @@ async fn main() -> Result<()> {
                 file,
                 name,
                 network,
-                mnemonic,
-                passphrase,
             } => {
+                let mnemonic = Zeroizing::new(rpassword::prompt_password("Recovery phrase: ")?);
+                let passphrase = password(true)?;
                 let wallet = WalletStore::restore(
                     &file,
                     &name,
@@ -175,24 +211,29 @@ async fn main() -> Result<()> {
                     );
                 }
             }
-            WalletAction::NewAddress {
-                file,
-                passphrase,
-                label,
-            } => {
+            WalletAction::NewAddress { file, label } => {
                 let mut wallet = WalletStore::open(&file)?;
+                let passphrase = password(false)?;
                 let rec = wallet.derive_new_address(&passphrase, label)?;
                 println!("New address [{}]: {}", rec.index, rec.address);
             }
-            WalletAction::ExportSeed { file, passphrase } => {
+            WalletAction::ExportSeed { file } => {
                 let wallet = WalletStore::open(&file)?;
+                ensure!(
+                    std::io::stdout().is_terminal(),
+                    "Use a private terminal for seed output"
+                );
+                let passphrase = password(false)?;
                 let mnemonic = wallet.export_mnemonic(&passphrase)?;
                 println!("SEED PHRASE (keep offline):");
                 println!("{}", *mnemonic);
             }
             WalletAction::Balance { file, node_url } => {
                 let wallet = WalletStore::open(&file)?;
-                let client = NodeApiClient::new(node_url);
+                let client = NodeApiClient::with_client(
+                    &node_url,
+                    http(&node_url, cli.token_file.as_deref())?,
+                );
                 let mut confirmed = 0u64;
                 let mut immature = 0u64;
                 let mut spendable = 0u64;
@@ -209,7 +250,6 @@ async fn main() -> Result<()> {
             }
             WalletAction::Send {
                 file,
-                passphrase,
                 to,
                 amount,
                 fee_per_kb,
@@ -217,10 +257,21 @@ async fn main() -> Result<()> {
             } => {
                 let wallet = WalletStore::open(&file)?;
                 let amount_units = Amount::parse_pana(&amount)?.base_units();
-                let client = NodeApiClient::new(node_url);
+                let client = NodeApiClient::with_client(
+                    &node_url,
+                    http(&node_url, cli.token_file.as_deref())?,
+                );
                 let summary = client.chain_summary().await?;
-                let height = summary["summary"]["height"].as_u64().unwrap_or(0);
-                let maturity = summary["coinbase_maturity"].as_u64().unwrap_or(100);
+                ensure!(
+                    summary["summary"]["network"] == wallet.network.to_string(),
+                    "Node and wallet networks differ"
+                );
+                let height = summary["summary"]["height"]
+                    .as_u64()
+                    .ok_or_else(|| anyhow::anyhow!("Missing chain height"))?;
+                let maturity = summary["coinbase_maturity"]
+                    .as_u64()
+                    .ok_or_else(|| anyhow::anyhow!("Missing maturity"))?;
 
                 let mut all_utxos = Vec::new();
                 for addr in &wallet.addresses {
@@ -228,6 +279,7 @@ async fn main() -> Result<()> {
                     all_utxos.extend(info.utxos);
                 }
 
+                let passphrase = password(false)?;
                 let built = wallet.build_and_sign_tx(
                     &passphrase,
                     &to,
@@ -245,7 +297,7 @@ async fn main() -> Result<()> {
             }
         },
         Commands::Chain { node_url, action } => {
-            let client = reqwest::Client::new();
+            let client = http(&node_url, cli.token_file.as_deref())?;
             let base = node_url.trim_end_matches('/');
             match action {
                 ChainAction::Summary => {
@@ -253,6 +305,7 @@ async fn main() -> Result<()> {
                         .get(format!("{base}/api/v1/chain/summary"))
                         .send()
                         .await?
+                        .error_for_status()?
                         .json()
                         .await?;
                     println!("{}", serde_json::to_string_pretty(&v)?);
@@ -262,6 +315,7 @@ async fn main() -> Result<()> {
                         .get(format!("{base}/api/v1/blocks/{id}"))
                         .send()
                         .await?
+                        .error_for_status()?
                         .json()
                         .await?;
                     println!("{}", serde_json::to_string_pretty(&v)?);
@@ -271,6 +325,7 @@ async fn main() -> Result<()> {
                         .get(format!("{base}/api/v1/tx/{txid}"))
                         .send()
                         .await?
+                        .error_for_status()?
                         .json()
                         .await?;
                     println!("{}", serde_json::to_string_pretty(&v)?);
@@ -281,6 +336,7 @@ async fn main() -> Result<()> {
                         .json(&serde_json::json!({ "miner_address": address, "count": count }))
                         .send()
                         .await?
+                        .error_for_status()?
                         .json()
                         .await?;
                     println!("{}", serde_json::to_string_pretty(&v)?);

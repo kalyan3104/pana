@@ -31,6 +31,8 @@ pub enum WalletError {
     AlreadyExists(String),
     #[error("missing signing key for UTXO pubkey_hash")]
     MissingKeyForUtxo,
+    #[error("wallet address metadata does not match the encrypted seed")]
+    InvalidMetadata,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -131,9 +133,8 @@ impl WalletStore {
         passphrase: &str,
         iterations: u32,
     ) -> Result<Self, WalletError> {
-        let mut seed = mnemonic_to_seed(mnemonic, "")?;
+        let seed = Zeroizing::new(mnemonic_to_seed(mnemonic, "")?);
         let kp0 = derive_keypair(&seed, 0, 0, 0)?;
-        seed.zeroize();
 
         let addr0 = kp0.public_key().to_address(&network)?;
         let secret_payload = WalletSecretPayload {
@@ -156,7 +157,7 @@ impl WalletStore {
             encrypted_secret,
             path: path.to_path_buf(),
         };
-        store.save()?;
+        store.write_atomic(true)?;
         Ok(store)
     }
 
@@ -169,13 +170,32 @@ impl WalletStore {
     }
 
     pub fn save(&self) -> Result<(), WalletError> {
+        self.write_atomic(false)
+    }
+
+    fn write_atomic(&self, create: bool) -> Result<(), WalletError> {
+        use std::io::Write;
         if let Some(parent) = self.path.parent() {
             if !parent.as_os_str().is_empty() {
                 std::fs::create_dir_all(parent)?;
             }
         }
         let json = serde_json::to_string_pretty(self)?;
-        std::fs::write(&self.path, json)?;
+        let dir = self
+            .path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let mut staged = tempfile::NamedTempFile::new_in(dir)?;
+        staged.write_all(json.as_bytes())?;
+        staged.as_file().sync_all()?;
+        if create {
+            staged.persist_noclobber(&self.path).map_err(|e| e.error)?;
+        } else {
+            staged.persist(&self.path).map_err(|e| e.error)?;
+        }
+        #[cfg(unix)]
+        std::fs::File::open(dir)?.sync_all()?;
         Ok(())
     }
 
@@ -192,10 +212,9 @@ impl WalletStore {
         label: Option<String>,
     ) -> Result<DerivedAddressRecord, WalletError> {
         let payload = self.unlock_payload(passphrase)?;
-        let mut seed = mnemonic_to_seed(&payload.mnemonic, "")?;
+        let seed = Zeroizing::new(mnemonic_to_seed(&payload.mnemonic, "")?);
         let idx = self.next_index;
         let kp = derive_keypair(&seed, 0, 0, idx)?;
-        seed.zeroize();
 
         let addr = kp.public_key().to_address(&self.network)?;
         let rec = DerivedAddressRecord {
@@ -233,15 +252,25 @@ impl WalletStore {
         )?;
 
         let payload = self.unlock_payload(passphrase)?;
-        let mut seed = mnemonic_to_seed(&payload.mnemonic, "")?;
+        let seed = Zeroizing::new(mnemonic_to_seed(&payload.mnemonic, "")?);
 
         // Build lookup map of pubkey_hash -> KeyPair for derived wallet addresses.
         let mut key_map: HashMap<[u8; 20], KeyPair> = HashMap::new();
-        for rec in &self.addresses {
+        if self.addresses.is_empty() || self.next_index as usize != self.addresses.len() {
+            return Err(WalletError::InvalidMetadata);
+        }
+        for (index, rec) in self.addresses.iter().enumerate() {
+            if rec.index as usize != index {
+                return Err(WalletError::InvalidMetadata);
+            }
             let kp = derive_keypair(&seed, 0, 0, rec.index)?;
+            if kp.public_key().to_address(&self.network)?.to_string() != rec.address
+                || hex::encode(kp.public_key().pubkey_hash()) != rec.pubkey_hash_hex
+            {
+                return Err(WalletError::InvalidMetadata);
+            }
             key_map.insert(kp.public_key().pubkey_hash(), kp);
         }
-        seed.zeroize();
 
         let mut signing_inputs = Vec::with_capacity(selection.selected.len());
         for u in selection.selected {
@@ -309,6 +338,12 @@ pub struct AddressBalanceResponse {
 }
 
 impl NodeApiClient {
+    pub fn with_client(base_url: &str, http: reqwest::Client) -> Self {
+        Self {
+            base_url: base_url.trim_end_matches('/').to_string(),
+            http,
+        }
+    }
     pub fn new(base_url: impl Into<String>) -> Self {
         Self {
             base_url: base_url.into().trim_end_matches('/').to_string(),

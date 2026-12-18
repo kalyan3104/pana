@@ -71,10 +71,10 @@ docker compose -f deployment/docker-compose.yml up --build
 
 ### 3. Create a Wallet & Send PANA (`pana-cli`)
 ```bash
-cargo run -p pana-cli -- wallet create --file alice.wallet.json --name alice --network regtest --passphrase "your-passphrase"
+cargo run -p pana-cli -- wallet create --file alice.wallet.json --name alice --network regtest
 cargo run -p pana-cli -- chain mine --address <ALICE_ADDRESS> --count 4 --node-url http://127.0.0.1:29380
 cargo run -p pana-cli -- wallet balance --file alice.wallet.json --node-url http://127.0.0.1:29380
-cargo run -p pana-cli -- wallet send --file alice.wallet.json --passphrase "your-passphrase" --to <BOB_ADDRESS> --amount 10.5 --node-url http://127.0.0.1:29380
+cargo run -p pana-cli -- wallet send --file alice.wallet.json --to <BOB_ADDRESS> --amount 10.5 --node-url http://127.0.0.1:29380
 ```
 
 ### 4. Run AI Service & Web UIs

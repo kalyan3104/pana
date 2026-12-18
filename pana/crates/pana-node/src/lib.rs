@@ -1,3 +1,4 @@
+mod access;
 use anyhow::Result;
 use pana_api::ApiState;
 use pana_blockchain::Blockchain;
@@ -29,27 +30,52 @@ pub struct RunningNode {
 impl RunningNode {
     /// Launches a full PANA node (Storage + Blockchain + P2P + RPC + REST API + optional CPU miner).
     pub async fn start(config: NodeConfig) -> Result<Self> {
+        let miner_addr = if config.mining_enabled {
+            let miner_addr = config
+                .mining_address
+                .clone()
+                .ok_or_else(|| anyhow::anyhow!("mining_enabled=true requires mining_address"))?;
+            // Validate address eagerly
+            Address::parse(&miner_addr, &config.network)?;
+
+            Some(miner_addr)
+        } else {
+            None
+        };
         let obs = Arc::new(Observability::new());
         let chain = Arc::new(Blockchain::open(&config, Arc::clone(&obs))?);
         let network = NetworkManager::new(Arc::clone(&chain), config.clone(), Arc::clone(&obs));
 
+        let rpc = tokio::net::TcpListener::bind(&config.rpc_bind).await?;
+        let api = tokio::net::TcpListener::bind(&config.api_bind).await?;
+        let rpc_addr = rpc.local_addr()?;
+        let api_addr = api.local_addr()?;
+        let key = if config.network == pana_primitives::NetworkId::Regtest {
+            None
+        } else {
+            anyhow::ensure!(
+                rpc_addr.ip().is_loopback() && api_addr.ip().is_loopback(),
+                "REST and RPC require loopback outside regtest"
+            );
+            Some(access::credential(&config.data_dir)?)
+        };
         let p2p_addr = network.start().await?;
-        let (rpc_addr, rpc_task) = pana_rpc::serve(
-            &config.rpc_bind,
-            RpcState {
+        let rpc_task = access::serve(
+            rpc,
+            pana_rpc::router(RpcState {
                 chain: Arc::clone(&chain),
                 network: Arc::clone(&network),
-            },
-        )
-        .await?;
-        let (api_addr, api_task) = pana_api::serve(
-            &config.api_bind,
-            ApiState {
+            }),
+            key.clone(),
+        );
+        let api_task = access::serve(
+            api,
+            pana_api::router(ApiState {
                 chain: Arc::clone(&chain),
                 network: Arc::clone(&network),
-            },
-        )
-        .await?;
+            }),
+            key,
+        );
 
         obs.record_event(
             SecurityEventKind::NodeStarted,
@@ -68,14 +94,7 @@ impl RunningNode {
         );
 
         let stop_flag = Arc::new(AtomicBool::new(false));
-        let miner_task = if config.mining_enabled {
-            let miner_addr = config
-                .mining_address
-                .clone()
-                .ok_or_else(|| anyhow::anyhow!("mining_enabled=true requires mining_address"))?;
-            // Validate address eagerly
-            Address::parse(&miner_addr, &chain.params().network)?;
-
+        let miner_task = if let Some(miner_addr) = miner_addr {
             let chain_m = Arc::clone(&chain);
             let net_m = Arc::clone(&network);
             let stop_m = Arc::clone(&stop_flag);

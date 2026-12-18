@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use zeroize::Zeroize;
 
-/// OWASP-recommended minimum PBKDF2-HMAC-SHA256 iterations for wallet passphrases.
-pub const DEFAULT_KDF_ITERATIONS: u32 = 310_000;
+/// Default PBKDF2-HMAC-SHA256 iterations for wallet passphrases.
+pub const DEFAULT_KDF_ITERATIONS: u32 = 600_000;
 
 /// AES-256-GCM encrypted keystore payload with PBKDF2-HMAC-SHA256 key stretching.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -32,7 +32,7 @@ impl EncryptedBlob {
         passphrase: &str,
         iterations: u32,
     ) -> Result<Self, CryptoError> {
-        if iterations < 10_000 {
+        if passphrase.is_empty() || !(10_000..=10_000_000).contains(&iterations) {
             return Err(CryptoError::EncryptionFailed);
         }
         let mut salt = [0u8; 16];
@@ -67,7 +67,10 @@ impl EncryptedBlob {
         let ciphertext =
             hex::decode(&self.ciphertext_hex).map_err(|_| CryptoError::DecryptionFailed)?;
 
-        if nonce_bytes.len() != 12 || self.kdf_iterations < 10_000 {
+        if nonce_bytes.len() != 12
+            || salt.len() != 16
+            || !(10_000..=10_000_000).contains(&self.kdf_iterations)
+        {
             return Err(CryptoError::DecryptionFailed);
         }
 

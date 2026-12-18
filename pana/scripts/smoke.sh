@@ -8,7 +8,7 @@ cleanup() {
 }
 trap cleanup EXIT
 start() {
-  panad run --network testnet --data-dir "$1" --api-bind 127.0.0.1:19380 --rpc-bind 127.0.0.1:0 --p2p-bind 127.0.0.1:0 &
+  panad run --network testnet --data-dir "$1" --api-bind 127.0.0.1:19380 --rpc-bind 127.0.0.1:19332 --p2p-bind 127.0.0.1:0 &
   pid=$!
   for i in {1..60}; do
     kill -0 "$pid"
@@ -23,7 +23,14 @@ start() {
 stop() { kill -TERM "$pid"; wait "$pid"; pid=; }
 start "$work/db"
 cp "$work/hash" "$work/before"
-[[ $(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"miner_address":"test"}' http://127.0.0.1:19380/api/v1/mining/mine) == 403 ]]
+umask 077
+printf 'Authorization: Bearer %s\n' "$(cat "$work/db/api.token")" > "$work/header"
+for endpoint in 19380/metrics 19332/; do
+  [[ $(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer wrong' -X POST "http://127.0.0.1:$endpoint") == 401 ]]
+done
+curl --noproxy '*' -fsS -H "@$work/header" -H 'Content-Type: application/json' -d '{"id":1,"method":"getblockcount","params":[]}' http://127.0.0.1:19332/ | python3 -c 'import sys,json;assert json.load(sys.stdin)["result"]==0'
+pana-cli --token-file "$work/db/api.token" chain --node-url http://127.0.0.1:19380 summary >/dev/null
+[[ $(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -H "@$work/header" -H 'Content-Type: application/json' -d '{"miner_address":"test"}' http://127.0.0.1:19380/api/v1/mining/mine) == 403 ]]
 stop
 bash "$(dirname "$0")/backup-node.sh" testnet "$work/db" "$work/copies"
 (cd "$work/copies" && sha256sum -c *.sha256)

@@ -1,5 +1,18 @@
 # Run a private PANA testnet
 
+## Prebuilt Linux x86-64 bundle
+
+Use the artifact named pana-testnet-linux-amd64 from a successful PANA verification run. Check the run commit against REVISION and use a trusted download. On a dedicated Docker host with Compose v2, Python 3 and Bash, extract the archive and run the following in its root.
+
+```sh
+bash deploy.sh
+export PANA_TAG=$(cat REVISION)
+```
+
+The script verifies checksums, imports the image, starts two nodes, checks their peer counts and tip hashes, and queries the primary using its local credential. Reusing the project name updates the same cluster. Back up existing data before changing versions. Archive the bundle for rollback before the 30-day artifact expires. All commands below use the same project name. The source build is optional.
+
+## Source build
+
 From the repository root, use a Linux host with Docker Compose v2 supporting --wait, Python 3 and enough free disk for a Rust build and two independent databases.
 
 ```sh
@@ -18,11 +31,17 @@ Run these commands from pana with the same PANA_TAG. The REST health endpoint ch
 
 ```sh
 docker compose -f deployment/testnet.yml exec primary curl -fsS http://127.0.0.1:19380/health
-docker compose -f deployment/testnet.yml exec primary curl -fsS http://127.0.0.1:19380/metrics
+docker compose -f deployment/testnet.yml exec primary sh -c 'printf "Authorization: Bearer %s\n" "$(cat /data/api.token)" | curl -fsS -H @- http://127.0.0.1:19380/metrics'
 docker compose -f deployment/testnet.yml logs --tail 100
 docker compose -f deployment/testnet.yml stop
 docker compose -f deployment/testnet.yml start
 ```
+
+## Credentials
+
+Outside regtest, panad requires loopback REST and RPC listeners. Each node creates its own private api.token in its data directory. Only /health is anonymous. Requests use an Authorization bearer header. The CLI reads --token-file with a numeric loopback URL. Use a private terminal for wallet creation and recovery. The CLI prompts for secrets and refuses redirected seed output. The regtest UI and AI clients are excluded from this operator bundle.
+
+To rotate a credential, stop the affected service, move its token to protected storage, start the service, and update local clients. Each HTTP listener accepts 32 concurrent requests and up to 120 authenticated requests per second in fixed windows. Health probes skip the rate counter.
 
 ## Cold backup and restore drill
 

@@ -97,6 +97,25 @@ fn wallet_create_restore_derive_and_offline_sign() {
         )
         .unwrap();
 
+    let mut modified = WalletStore::open(&w1_path).unwrap();
+    modified.addresses[0].address = recipient.addresses[0].address.clone();
+    assert!(matches!(
+        modified.build_and_sign_tx(
+            "strong-passphrase",
+            &recipient.addresses[0].address,
+            10 * BASE_UNITS_PER_PANA,
+            1000,
+            &spendable,
+            10,
+            2
+        ),
+        Err(pana_wallet::WalletError::InvalidMetadata)
+    ));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(w1_path.metadata().unwrap().permissions().mode() & 0o077, 0);
+    }
     assert!(built.fee > 0);
     assert_eq!(
         built.tx.total_output_value().unwrap() + built.fee,
